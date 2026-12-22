@@ -1,1 +1,45 @@
-# todo
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: order
+      POSTGRES_USER: docker
+      POSTGRES_PASSWORD: docker
+      PGPORT: 5555 # port PostgreSQL listens on
+    ports:
+      - "5555:5555"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    networks:
+      - order_network
+    healthcheck:
+      # -h localhost: check via TCP, so the temporary socket-only server
+      # that runs during first-time initialisation does not count as ready
+      test: ["CMD-SHELL", "pg_isready -U docker -d order -h localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ordersystem:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      POSTGRES_DB: order
+      POSTGRES_USER: docker
+      POSTGRES_PASSWORD: docker
+      PGPORT: 5555 # port the application connects to
+      DB_HOST: postgres # service name of the database
+    ports:
+      - "3000:3000"
+    networks:
+      - order_network
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+networks:
+  order_network:
+
+volumes:
+  postgres_data:
